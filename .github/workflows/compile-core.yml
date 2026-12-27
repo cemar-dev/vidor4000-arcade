@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   build-bitstream:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     env:
       CORE: ${{ inputs.core }}
 
@@ -46,7 +46,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             wget curl tar bzip2 unzip p7zip-full \
-            libc6:i386 libncurses5:i386 libstdc++6:i386 \
+            libc6:i386 libncurses6:i386 libstdc++6:i386 \
             libxft2:i386 libxext6:i386 libxtst6:i386 libxi6:i386
 
       - name: Scarica Quartus 18.1 dal repository privato
@@ -127,7 +127,11 @@ jobs:
       - name: Verifica Quartus
         run: |
           export PATH="$HOME/intelFPGA_lite/18.1/quartus/bin:$PATH"
-          quartus_sh --version
+          # tutti i programmi usati dalla compilazione devono avviarsi
+          for programma in quartus_sh quartus_map quartus_fit quartus_asm quartus_sta; do
+            echo "== $programma"
+            "$programma" --version
+          done
           echo "Quartus 18.1 installato correttamente" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compila il core
