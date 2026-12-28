@@ -1,17 +1,17 @@
 /*
- * Video Pac-Man su HDMI 720x576 a 50 Hz.
+ * Video Pac-Man su HDMI 800x600 a 60 Hz.
  *
  * Lo schermo del gioco (224x288, verticale) e' raddoppiato: 448x576,
- * al centro. Caratteri e colori si leggono dalla memoria del gioco
+ * al centro, con 12 righe nere sopra e sotto. Caratteri e colori si leggono dalla memoria del gioco
  * mentre si disegna, quindi il gioco puo' andare a 60,6 quadri al
- * secondo anche se la TV ne mostra 50.
+ * secondo anche se la TV ne mostra 60,3.
  *
  * Il monitor originale era ruotato: x originale = riga sulla TV,
  * y originale = 223 - colonna sulla TV.
  */
 module PAC_VIDEO
 (
-    input              iCLK,        // 27 MHz
+    input              iCLK,        // 40 MHz
     input              iRESET,
 
     // caricamento delle ROM
@@ -36,7 +36,7 @@ module PAC_VIDEO
     output reg         oDE
 );
 
-    localparam [9:0] LEFT = 10'd136;     // (720 - 448) / 2
+    localparam [10:0] LEFT = 11'd176;    // (800 - 448) / 2
 
     // ------------------------------------------------------------
     // Grafica e colori
@@ -94,27 +94,29 @@ module PAC_VIDEO
     );
 
     // ------------------------------------------------------------
-    // Contatori: 864 x 625, 50 Hz
+    // Contatori: 1056 x 628, 60,3 Hz. La riga 0 e' la prima del gioco:
+    // si vedono le righe 616-627 (nere), 0-575 (gioco) e 576-587 (nere)
     // ------------------------------------------------------------
-    reg [9:0] rX, rY;
+    reg [10:0] rX;
+    reg [9:0]  rY;
 
-    wire wLINE_END = (rX == 10'd863);
+    wire wLINE_END = (rX == 11'd1055);
 
     always @(posedge iCLK)
     begin
         if (iRESET)
         begin
-            rX     <= 10'd0;
+            rX     <= 11'd0;
             rY     <= 10'd0;
             oFRAME <= 1'b0;
         end
         else
         begin
-            rX <= wLINE_END ? 10'd0 : rX + 1'b1;
+            rX <= wLINE_END ? 11'd0 : rX + 1'b1;
 
             if (wLINE_END)
             begin
-                rY <= (rY == 10'd624) ? 10'd0 : rY + 1'b1;
+                rY <= (rY == 10'd627) ? 10'd0 : rY + 1'b1;
                 if (rY == 10'd599)
                     oFRAME <= ~oFRAME;
             end
@@ -124,10 +126,10 @@ module PAC_VIDEO
     // ------------------------------------------------------------
     // Caratteri: posizione -> memoria -> grafica -> colore
     // ------------------------------------------------------------
-    wire [9:0] wGX    = (rX - LEFT) >> 1;
+    wire [10:0] wGX   = (rX - LEFT) >> 1;
     wire [7:0] wNY    = 8'd223 - wGX[7:0];
     wire [8:0] wNX    = rY[9:1];
-    wire       wINSIDE = rX >= LEFT && rX < LEFT + 10'd448 && rY < 10'd576;
+    wire       wINSIDE = rX >= LEFT && rX < LEFT + 11'd448 && rY < 10'd576;
 
     wire [5:0] wCOL = wNX[8:3] - 6'd2;
     wire [4:0] wROW = wNY[7:3] + 5'd2;
@@ -209,10 +211,10 @@ module PAC_VIDEO
         else
             case (rSTATE)
                 S_IDLE:
-                    if (rX == 10'd0 && (rY == 10'd624 ||
+                    if (rX == 11'd0 && (rY == 10'd627 ||
                                         (rY[0] && rY < 10'd575)))
                     begin
-                        rTARGET <= (rY == 10'd624) ? 9'd0 : rY[9:1] + 1'b1;
+                        rTARGET <= (rY == 10'd627) ? 9'd0 : rY[9:1] + 1'b1;
                         rCOUNT  <= 8'd0;
                         rSTATE  <= S_CLEAR;
                     end
@@ -276,9 +278,10 @@ module PAC_VIDEO
         rLB_RA4 <= rLB_RA3;
 
         rIN <= {rIN[5:0], wINSIDE};
-        rDE <= {rDE[5:0], !iRESET && rX < 10'd720 && rY < 10'd576};
-        rHS <= {rHS[5:0], !(rX >= 10'd732 && rX < 10'd796)};
-        rVS <= {rVS[5:0], !(rY >= 10'd581 && rY < 10'd586)};
+        rDE <= {rDE[5:0], !iRESET && rX < 11'd800 &&
+                          (rY < 10'd588 || rY >= 10'd616)};
+        rHS <= {rHS[5:0], rX >= 11'd840 && rX < 11'd968};
+        rVS <= {rVS[5:0], rY >= 10'd589 && rY < 10'd593};
 
         // stadio 6: gli sprite coprono i caratteri
         rPIXEL <= (wLB_Q != 4'd0) ? wLB_Q : wLUT_Q;
