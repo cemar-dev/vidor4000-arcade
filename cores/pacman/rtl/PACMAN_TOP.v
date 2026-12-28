@@ -126,6 +126,8 @@ wire [9:0]   wV_ADDR;
 wire [7:0]   wV_CODE, wV_COLOR;
 wire         wV_FRAME;
 wire [127:0] wSPR_ATTR, wSPR_POS;
+wire [15:0]  wAUDIO;
+wire         wAUDIO_TOGGLE;
 
 PAC_CORE CORE_inst
 (
@@ -144,11 +146,13 @@ PAC_CORE CORE_inst
     .oV_COLOR  (wV_COLOR),
     .iV_FRAME  (wV_FRAME),
     .oSPR_ATTR (wSPR_ATTR),
-    .oSPR_POS  (wSPR_POS)
+    .oSPR_POS  (wSPR_POS),
+    .oAUDIO    (wAUDIO),
+    .oAUDIO_TOGGLE (wAUDIO_TOGGLE)
 );
 
 // ============================================================
-// VIDEO: HDMI 800x600 a 60 Hz
+// VIDEO E AUDIO: HDMI 800x600 a 60 Hz, 48 kHz
 // ============================================================
 
 wire [7:0] wRED, wGREEN, wBLUE;
@@ -187,6 +191,8 @@ HDMI_TX HDMI_TX_inst
     .iHSYNC     (wHSYNC),
     .iVSYNC     (wVSYNC),
     .iDE        (wDE),
+    .iAUDIO     (wAUDIO),
+    .iAUDIO_TOGGLE (wAUDIO_TOGGLE),
     .oTMDS      (oHDMI_TX),
     .oTMDS_CLK  (oHDMI_CLK)
 );

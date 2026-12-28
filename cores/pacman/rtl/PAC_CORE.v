@@ -6,7 +6,7 @@
  *   4C00-4FFF  RAM (4FF0-4FFF: forma e colore degli sprite)
  *   5000-50FF  ingressi, interruttori, posizione degli sprite
  * Le linee A15 e A13 (sopra 4000) non sono collegate.
- * L'audio (5040-505F) non c'e' ancora.
+ *              suono (5001 e 5040-505F, in PAC_SOUND)
  */
 module PAC_CORE
 (
@@ -31,7 +31,11 @@ module PAC_CORE
     output [7:0]   oV_COLOR,
     input          iV_FRAME,        // cambia a ogni immagine
     output reg [127:0] oSPR_ATTR,
-    output reg [127:0] oSPR_POS
+    output reg [127:0] oSPR_POS,
+
+    // suono
+    output [15:0]  oAUDIO,
+    output         oAUDIO_TOGGLE
 );
 
     // ------------------------------------------------------------
@@ -153,6 +157,7 @@ module PAC_CORE
     // Registri
     // ------------------------------------------------------------
     reg         rINT_ON;
+    reg         rSOUND_ON;
     reg [7:0]   rVECTOR;
     reg [127:0] rATTR, rPOS;        // sprite 0 nei bit bassi
     reg [127:0] rATTR_S, rPOS_S;
@@ -161,7 +166,8 @@ module PAC_CORE
     begin
         if (iRESET)
         begin
-            rINT_ON <= 1'b0;
+            rINT_ON   <= 1'b0;
+            rSOUND_ON <= 1'b0;
             rINTn   <= 1'b1;
             rVECTOR <= 8'd0;
             rATTR   <= 128'd0;
@@ -174,6 +180,9 @@ module PAC_CORE
 
             if (wWR_REG && wA[7:0] == 8'h00)
                 rINT_ON <= wDO[0];
+
+            if (wWR_REG && wA[7:0] == 8'h01)
+                rSOUND_ON <= wDO[0];
 
             if (!rINT_ON)
                 rINTn <= 1'b1;
@@ -214,6 +223,29 @@ module PAC_CORE
             rPOS_S  <= 128'd0;
         end
     end
+
+    // ------------------------------------------------------------
+    // Suono: le onde stanno in fondo alle ROM (6120-621F)
+    // ------------------------------------------------------------
+    wire       wWAVE_WR = iROM_WR && iROM_ADDR >= 15'h6120 && iROM_ADDR < 15'h6220;
+    wire [7:0] wWAVE_A  = iROM_ADDR[7:0] - 8'h20;
+
+    PAC_SOUND SOUND_inst
+    (
+        .iCLK      (iCLK),
+        .iRESET    (iRESET),
+        .iEN       (rEN),
+        .iMUTE     (iPAUSE),
+        .iON       (rSOUND_ON),
+        .iWR       (wWR_REG && wA[7:5] == 3'b010),
+        .iADDR     (wA[4:0]),
+        .iDATA     (wDO[3:0]),
+        .iROM_WR   (wWAVE_WR),
+        .iROM_ADDR (wWAVE_A),
+        .iROM_DATA (iROM_DATA[3:0]),
+        .oAUDIO    (oAUDIO),
+        .oTOGGLE   (oAUDIO_TOGGLE)
+    );
 
     // ------------------------------------------------------------
     // Lettura
