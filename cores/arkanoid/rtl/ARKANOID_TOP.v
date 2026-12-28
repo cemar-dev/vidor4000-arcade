@@ -1,6 +1,8 @@
 /*
  * Scheda arcade Arkanoid - Arduino MKR Vidor 4000
  * FPGA: Intel Cyclone 10 LP 10CL016YU256C8G
+ *
+ * VERSIONE DI DIAGNOSI: quadretti di stato ai lati dello schermo
  */
 module ARKANOID_TOP
 #(
@@ -123,9 +125,10 @@ assign bMKR_D[3] = wLOADED;
 
 // il gioco sta fermo finche' non ci sono le ROM
 reg rCORE_RESET;
+wire wDIAG_RUN;
 
 always @(posedge wCLK24)
-    rCORE_RESET <= wRESET || !wLOADED || wKEYS[7];
+    rCORE_RESET <= wRESET || !wLOADED || wKEYS[7] || !wDIAG_RUN;
 
 // ============================================================
 // SDRAM: programma e grafica
@@ -145,17 +148,21 @@ wire [1:0]  wMEM_BE;
 wire [31:0] wMEM_RDATA;
 wire        wNC_INIT;
 
+wire        wDIAG_ON, wDIAG_WR, wDIAG_RD;
+wire [15:0] wDIAG_ADDR;
+wire [7:0]  wDIAG_DATA;
+
 ARK_MEM MEM_inst
 (
     .iCLK      (wCLK24),
     .iRESET    (wRESET),
     .iPHASE    (wPHASE),
-    .iWR       (wROM_WR),
-    .iWR_ADDR  (wROM_ADDR),
-    .iWR_DATA  (wROM_DATA),
-    .iCPU_ON   (!rCORE_RESET),
-    .iCPU_ADDR (wCPU_ADDR),
-    .iCPU_SKIP (wCPU_SKIP),
+    .iWR       (wDIAG_ON ? wDIAG_WR : wROM_WR),
+    .iWR_ADDR  (wDIAG_ON ? {2'b00, wDIAG_ADDR} : wROM_ADDR),
+    .iWR_DATA  (wDIAG_ON ? wDIAG_DATA : wROM_DATA),
+    .iCPU_ON   (wDIAG_ON ? wDIAG_RD : !rCORE_RESET),
+    .iCPU_ADDR (wDIAG_ON ? wDIAG_ADDR : wCPU_ADDR),
+    .iCPU_SKIP (wDIAG_ON ? 1'b0 : wCPU_SKIP),
     .oCPU_DATA (wCPU_DATA),
     .iV_REQ    (wV_REQ),
     .iV_ADDR   (wV_REQ_ADDR),
@@ -268,17 +275,50 @@ ARK_VIDEO VIDEO_inst
     .oDE       (wDE)
 );
 
+wire [7:0] wRED2, wGREEN2, wBLUE2;
+wire       wHSYNC2, wVSYNC2, wDE2;
+
+ARK_DIAG DIAG_inst
+(
+    .iCLK      (wCLK24),
+    .iRESET    (wRESET),
+    .iREADY    (wNC_INIT),
+    .iPHASE    (wPHASE),
+    .iWR       (wROM_WR),
+    .iWR_ADDR  (wROM_ADDR),
+    .iWR_DATA  (wROM_DATA),
+    .iLOADED   (wLOADED),
+    .oON       (wDIAG_ON),
+    .oWR       (wDIAG_WR),
+    .oRD       (wDIAG_RD),
+    .oADDR     (wDIAG_ADDR),
+    .oDATA     (wDIAG_DATA),
+    .iDATA     (wCPU_DATA),
+    .oRUN      (wDIAG_RUN),
+    .iCORE_ON  (!rCORE_RESET),
+    .iCPU_ADDR (wCPU_ADDR),
+    .iV_DATA   (wV_DATA),
+    .iG_VALID  (wV_VALID),
+    .iG_DATA   (wV_BITS),
+    .iSERIAL   (bMKR_D[14]),
+    .iVCLK     (wCLK_PIXEL),
+    .iRGB      ({wRED, wGREEN, wBLUE}),
+    .iSYNC     ({wHSYNC, wVSYNC, wDE}),
+    .oRGB      ({wRED2, wGREEN2, wBLUE2}),
+    .oSYNC     ({wHSYNC2, wVSYNC2, wDE2})
+);
+
 HDMI_TX HDMI_TX_inst
 (
     .iCLK_PIXEL (wCLK_PIXEL),
     .iCLK_BIT   (wCLK_BIT),
     .iRESET     (wVIDEO_RESET),
-    .iRED       (wRED),
-    .iGREEN     (wGREEN),
-    .iBLUE      (wBLUE),
-    .iHSYNC     (wHSYNC),
-    .iVSYNC     (wVSYNC),
-    .iDE        (wDE),
+    .iRED       (wRED2),
+    .iGREEN     (wGREEN2),
+    .iBLUE      (wBLUE2),
+    .iHSYNC     (wHSYNC2),
+    .iVSYNC     (wVSYNC2),
+    .iDE        (wDE2),
     .iAUDIO     (wAUDIO),
     .iAUDIO_TOGGLE (wAUDIO_TOGGLE),
     .oTMDS      (oHDMI_TX),
@@ -299,5 +339,230 @@ assign oFLASH_HOLD = 1'b1;
 assign oFLASH_WP   = 1'b1;
 
 assign oSAM_INT = 1'b0;
+
+endmodule
+
+/*
+ * Diagnosi. All'accensione scrive e rilegge 48 KB della SDRAM; dopo il
+ * caricamento rilegge il programma e ne confronta la somma, poi lascia
+ * partire il gioco.
+ *
+ * A sinistra, dall'alto (verde = si', rosso = no):
+ *   1 prova della SDRAM superata      5 memoria video scritta
+ *   2 ROM accettate                   6 grafica letta dalla SDRAM
+ *   3 programma riletto giusto        7 immagine non nera
+ *   4 lo Z80 usa la memoria video     8 il SAM D21 sta trasmettendo
+ * A destra i 16 fili dei dati della SDRAM (0-7 e 8-15): rosso = errori.
+ */
+module ARK_DIAG
+(
+    input             iCLK,
+    input             iRESET,
+    input             iREADY,
+    input      [1:0]  iPHASE,
+
+    input             iWR,
+    input      [17:0] iWR_ADDR,
+    input      [7:0]  iWR_DATA,
+    input             iLOADED,
+
+    output            oON,
+    output reg        oWR,
+    output reg        oRD,
+    output reg [15:0] oADDR,
+    output     [7:0]  oDATA,
+    input      [7:0]  iDATA,
+    output            oRUN,
+
+    input             iCORE_ON,
+    input      [15:0] iCPU_ADDR,
+    input      [15:0] iV_DATA,
+    input             iG_VALID,
+    input      [23:0] iG_DATA,
+    input             iSERIAL,
+
+    input             iVCLK,
+    input      [23:0] iRGB,
+    input      [2:0]  iSYNC,        // HSYNC, VSYNC, DE
+    output reg [23:0] oRGB,
+    output reg [2:0]  oSYNC
+);
+
+    localparam [2:0] WAIT = 3'd0, FILL = 3'd1, TEST = 3'd2, LOAD = 3'd3,
+                     SUM  = 3'd4, RUN  = 3'd5;
+
+    reg [2:0]  rSTATE;
+    reg [1:0]  rTURN;
+    reg [15:0] rERRORS;
+    reg        rTEST_OK, rSUM_OK;
+    reg [23:0] rWANT, rGOT;
+
+    assign oON   = (rSTATE == FILL) || (rSTATE == TEST) || (rSTATE == SUM);
+    assign oRUN  = (rSTATE == RUN);
+    assign oDATA = oADDR[7:0] ^ oADDR[15:8] ^ {8{oADDR[0]}};
+
+    wire       wLAST  = (oADDR == 16'hBFFF);
+    wire [7:0] wWRONG = iDATA ^ oDATA;
+
+    always @(posedge iCLK)
+    begin
+        oWR <= 1'b0;
+
+        if (iRESET)
+        begin
+            rSTATE   <= WAIT;
+            rTURN    <= 2'd0;
+            rERRORS  <= 16'd0;
+            rTEST_OK <= 1'b0;
+            rSUM_OK  <= 1'b0;
+            rWANT    <= 24'd0;
+            rGOT     <= 24'd0;
+            oRD      <= 1'b0;
+            oADDR    <= 16'd0;
+        end
+        else
+        begin
+            // somma del programma mentre arriva
+            if (iWR && iWR_ADDR < 18'h0C000)
+                rWANT <= ((iWR_ADDR == 18'd0) ? 24'd0 : rWANT) + iWR_DATA;
+
+            case (rSTATE)
+                WAIT:
+                    if (iREADY && iPHASE == 2'd1)
+                    begin
+                        oADDR  <= 16'd0;
+                        rTURN  <= 2'd0;
+                        rSTATE <= FILL;
+                    end
+
+                // ogni byte: 4 turni
+                FILL:
+                    if (iPHASE == 2'd1)
+                    begin
+                        rTURN <= rTURN + 1'b1;
+                        if (rTURN == 2'd0)
+                            oWR <= 1'b1;
+                        if (rTURN == 2'd3)
+                        begin
+                            oADDR <= wLAST ? 16'd0 : oADDR + 1'b1;
+                            if (wLAST)
+                            begin
+                                rSTATE <= TEST;
+                                oRD    <= 1'b1;
+                            end
+                        end
+                    end
+
+                TEST, SUM:
+                    if (iPHASE == 2'd1)
+                    begin
+                        rTURN <= rTURN + 1'b1;
+                        if (rTURN == 2'd3)
+                        begin
+                            if (rSTATE == TEST)
+                            begin
+                                if (oADDR[0]) rERRORS[15:8] <= rERRORS[15:8] | wWRONG;
+                                else          rERRORS[7:0]  <= rERRORS[7:0]  | wWRONG;
+                            end
+                            rGOT  <= rGOT + iDATA;
+                            oADDR <= oADDR + 1'b1;
+                            if (wLAST)
+                            begin
+                                oRD    <= 1'b0;
+                                rSTATE <= (rSTATE == TEST) ? LOAD : RUN;
+                                if (rSTATE == TEST)
+                                    rTEST_OK <= (rERRORS == 16'd0) && (wWRONG == 8'd0);
+                                else
+                                    rSUM_OK  <= (rGOT + iDATA == rWANT);
+                            end
+                        end
+                    end
+
+                LOAD:
+                    if (iLOADED && iPHASE == 2'd1)
+                    begin
+                        rGOT   <= 24'd0;
+                        oADDR  <= 16'd0;
+                        rTURN  <= 2'd0;
+                        oRD    <= 1'b1;
+                        rSTATE <= SUM;
+                    end
+
+                default:
+                    if (!iLOADED)
+                    begin
+                        rSUM_OK <= 1'b0;
+                        rSTATE  <= LOAD;
+                    end
+            endcase
+        end
+    end
+
+    // cosa e' successo da quando il gioco e' partito
+    reg        rZ80, rVRAM, rGFX, rIMAGE;
+    reg [2:0]  rRX;
+    reg [23:0] rALIVE;
+    reg [1:0]  rLIT;
+    reg        rBRIGHT;
+
+    always @(posedge iCLK)
+    begin
+        rRX  <= {rRX[1:0], iSERIAL};
+        rLIT <= {rLIT[0], rBRIGHT};
+
+        if (iRESET)
+            rALIVE <= 24'd0;
+        else if (rRX[2] && !rRX[1])
+            rALIVE <= 24'hFFFFFF;           // 0,7 secondi
+        else if (rALIVE != 24'd0)
+            rALIVE <= rALIVE - 1'b1;
+
+        if (!iCORE_ON)
+            {rZ80, rVRAM, rGFX, rIMAGE} <= 4'd0;
+        else
+        begin
+            if (iCPU_ADDR[15:12] == 4'hE)       rZ80   <= 1'b1;
+            if (iV_DATA != 16'd0)               rVRAM  <= 1'b1;
+            if (iG_VALID && iG_DATA != 24'd0)   rGFX   <= 1'b1;
+            if (rLIT[1])                        rIMAGE <= 1'b1;
+        end
+    end
+
+    // ------------------------------------------------------------
+    // Quadretti da 40 punti, uno ogni 64
+    // ------------------------------------------------------------
+    wire [7:0] wSTATUS = {rALIVE != 24'd0, rIMAGE, rGFX, rVRAM,
+                          rZ80, rSUM_OK, iLOADED, rTEST_OK};
+    reg [23:0] rS0, rS1;
+    reg [9:0]  rX, rY;
+    reg        rDE;
+
+    wire [9:0] wYB  = rY - 10'd44;
+    wire       wROW = rY >= 10'd44 && wYB < 10'd512 && wYB[5:0] >= 6'd12 && wYB[5:0] < 6'd52;
+    wire [2:0] wN   = wYB[8:6];
+    wire       wC0  = rX >= 10'd70  && rX < 10'd110;
+    wire       wC1  = rX >= 10'd650 && rX < 10'd690;
+    wire       wC2  = rX >= 10'd720 && rX < 10'd760;
+    wire       wGOOD = wC0 ? rS1[{2'b00, wN}] : wC1 ? rS1[{2'b01, wN}] : rS1[{2'b10, wN}];
+
+    always @(posedge iVCLK)
+    begin
+        rS0 <= {~rERRORS, wSTATUS};
+        rS1 <= rS0;
+        rDE <= iSYNC[0];
+
+        rX <= iSYNC[0] ? rX + 1'b1 : 10'd0;
+        if (iSYNC[1])
+            rY <= 10'd0;
+        else if (rDE && !iSYNC[0])
+            rY <= rY + 1'b1;
+
+        // le barre colorate non contano: iCORE_ON e' 0
+        rBRIGHT <= (iRGB != 24'd0) ? 1'b1 : (iSYNC[1] ? 1'b0 : rBRIGHT);
+
+        oSYNC <= iSYNC;
+        oRGB  <= (iSYNC[0] && wROW && (wC0 || wC1 || wC2))
+               ? (wGOOD ? 24'h00C000 : 24'hE00000) : iRGB;
+    end
 
 endmodule
