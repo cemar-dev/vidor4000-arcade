@@ -1,5 +1,5 @@
 // Carica il bitstream, legge le ROM di Pac-Man dalla microSD della MKR MEM
-// Shield (cartella /pacman), le invia alla FPGA e poi passa i comandi.
+// Shield (cartella /arcade/pacman), le invia alla FPGA e poi passa i comandi.
 // Senza ROM sul televisore resta la schermata di prova, che funziona lo
 // stesso con i comandi.
 //
@@ -54,15 +54,15 @@ struct Rom {
 
 // l'ordine e' quello che si aspetta la FPGA
 const Rom ROM[] = {
-  { "/pacman/pacman.6e", 4096 },    // programma
-  { "/pacman/pacman.6f", 4096 },
-  { "/pacman/pacman.6h", 4096 },
-  { "/pacman/pacman.6j", 4096 },
-  { "/pacman/pacman.5e", 4096 },    // caratteri
-  { "/pacman/pacman.5f", 4096 },    // sprite
-  { "/pacman/82s123.7f", 32 },      // colori
-  { "/pacman/82s126.4a", 256 },     // tabella dei colori
-  { "/pacman/82s126.1m", 256 },     // forme d'onda dell'audio
+  { "/arcade/pacman/pacman.6e", 4096 },    // programma
+  { "/arcade/pacman/pacman.6f", 4096 },
+  { "/arcade/pacman/pacman.6h", 4096 },
+  { "/arcade/pacman/pacman.6j", 4096 },
+  { "/arcade/pacman/pacman.5e", 4096 },    // caratteri
+  { "/arcade/pacman/pacman.5f", 4096 },    // sprite
+  { "/arcade/pacman/82s123.7f", 32 },      // colori
+  { "/arcade/pacman/82s126.4a", 256 },     // tabella dei colori
+  { "/arcade/pacman/82s126.1m", 256 },     // forme d'onda dell'audio
 };
 
 // IN0 della scheda
