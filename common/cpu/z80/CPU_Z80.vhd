@@ -14,7 +14,8 @@ entity CPU_Z80 is
         oM1n    : out std_logic;
         oMREQn  : out std_logic;
         oIORQn  : out std_logic;
-        oWRn    : out std_logic
+        oWRn    : out std_logic;
+        oRFSHn  : out std_logic                      -- indirizzo di rinfresco
     );
 end entity;
 
@@ -34,7 +35,7 @@ begin
             IORQ_n  => oIORQn,
             RD_n    => open,
             WR_n    => oWRn,
-            RFSH_n  => open,
+            RFSH_n  => oRFSHn,
             HALT_n  => open,
             BUSAK_n => open,
             A       => oADDR,
