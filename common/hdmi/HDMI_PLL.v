@@ -1,5 +1,6 @@
 /*
- * PLL video: da 48 MHz a 27 MHz (pixel) e 135 MHz (5 x pixel)
+ * PLL video: da 48 MHz a 40 MHz (pixel) e 200 MHz (5 x pixel),
+ * per 800x600 a 60 Hz
  */
 module HDMI_PLL
 (
@@ -17,12 +18,12 @@ module HDMI_PLL
         .operation_mode         ("NORMAL"),
         .compensate_clock       ("CLK0"),
         .inclk0_input_frequency (20833),
-        .clk0_multiply_by       (9),
-        .clk0_divide_by         (16),
+        .clk0_multiply_by       (5),
+        .clk0_divide_by         (6),
         .clk0_duty_cycle        (50),
         .clk0_phase_shift       ("0"),
-        .clk1_multiply_by       (45),
-        .clk1_divide_by         (16),
+        .clk1_multiply_by       (25),
+        .clk1_divide_by         (6),
         .clk1_duty_cycle        (50),
         .clk1_phase_shift       ("0"),
         .port_inclk0            ("PORT_USED"),
