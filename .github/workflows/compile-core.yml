@@ -2,8 +2,8 @@
 name: Compila core
 
 # Struttura attesa per ogni core, per esempio "pacman":
-#   pacman/fpga/pacman.qpf      progetto Quartus
-#   pacman/arduino/pacman/      sketch Arduino
+#   cores/pacman/fpga/pacman.qpf      progetto Quartus
+#   cores/pacman/arduino/pacman/      sketch Arduino
 # Se il nome del core resta vuoto si prova solo l'installazione di Quartus.
 
 on:
@@ -35,8 +35,8 @@ jobs:
             echo "::error::Nome non valido: usa solo lettere minuscole, numeri e _"
             exit 1
           fi
-          if [ ! -f "$CORE/fpga/$CORE.qpf" ]; then
-            echo "::error::Non trovo $CORE/fpga/$CORE.qpf"
+          if [ ! -f "cores/$CORE/fpga/$CORE.qpf" ]; then
+            echo "::error::Non trovo cores/$CORE/fpga/$CORE.qpf"
             exit 1
           fi
 
@@ -138,7 +138,7 @@ jobs:
         if: inputs.core != ''
         run: |
           export PATH="$HOME/intelFPGA_lite/18.1/quartus/bin:$PATH"
-          cd "$CORE/fpga"
+          cd "cores/$CORE/fpga"
           quartus_sh --flow compile "$CORE"
 
       - name: Spazio occupato e timing
@@ -146,8 +146,8 @@ jobs:
         run: |
           {
             echo '```'
-            cat "$CORE/fpga/output_files/$CORE.fit.summary"
-            cat "$CORE/fpga/output_files/$CORE.sta.summary"
+            cat "cores/$CORE/fpga/output_files/$CORE.fit.summary"
+            cat "cores/$CORE/fpga/output_files/$CORE.sta.summary"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -155,15 +155,15 @@ jobs:
         if: inputs.core != ''
         run: |
           python3 tools/make_bitstream.py \
-            "$CORE/fpga/output_files/$CORE.ttf" \
-            "$CORE/arduino/$CORE"
+            "cores/$CORE/fpga/output_files/$CORE.ttf" \
+            "cores/$CORE/arduino/$CORE"
 
       - name: Salva lo sketch Arduino
         if: inputs.core != ''
         uses: actions/upload-artifact@v5
         with:
           name: ${{ inputs.core }}-sketch
-          path: ${{ inputs.core }}/arduino
+          path: cores/${{ inputs.core }}/arduino
 
       - name: Salva i risultati della compilazione
         if: always() && inputs.core != ''
@@ -171,7 +171,7 @@ jobs:
         with:
           name: ${{ inputs.core }}-build
           path: |
-            ${{ inputs.core }}/fpga/output_files/*.sof
-            ${{ inputs.core }}/fpga/output_files/*.rbf
-            ${{ inputs.core }}/fpga/output_files/*.rpt
+            cores/${{ inputs.core }}/fpga/output_files/*.sof
+            cores/${{ inputs.core }}/fpga/output_files/*.rbf
+            cores/${{ inputs.core }}/fpga/output_files/*.rpt
           if-no-files-found: warn
