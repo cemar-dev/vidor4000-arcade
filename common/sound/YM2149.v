@@ -39,7 +39,7 @@ module YM2149
             rREG   <= 4'd0;
             {rTP0, rTP1, rTP2} <= 36'd0;
             rNP    <= 5'd0;
-            rMIX   <= 8'hFF;
+            rMIX   <= 8'd0;         // porte in ingresso, come nel chip vero
             {rV0, rV1, rV2} <= 15'd0;
             rEP    <= 16'd0;
             rSHAPE <= 4'd0;
@@ -89,8 +89,9 @@ module YM2149
             4'd11: oDATA <= rEP[7:0];
             4'd12: oDATA <= rEP[15:8];
             4'd13: oDATA <= {4'd0, rSHAPE};
-            4'd14: oDATA <= rMIX[6] ? rPA : iPORT_A;
-            default: oDATA <= rMIX[7] ? rPB : iPORT_B;
+            // si leggono i piedini: qui li pilota solo la scheda
+            4'd14: oDATA <= iPORT_A;
+            default: oDATA <= iPORT_B;
         endcase
 
     // ------------------------------------------------------------
