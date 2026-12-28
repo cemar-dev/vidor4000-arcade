@@ -205,10 +205,21 @@ public:
   }
 };
 
+// PS4USB::VIDPIDOK ha i parametri a 16 bit e la libreria SAMD non la chiama
+// mai: il controller verrebbe provato prima come tastiera, e li' si ferma.
+// Con i parametri a 32 bit il DS4 va subito al driver giusto.
+class ControllerPS4 : public PS4USB {
+public:
+  ControllerPS4(USBHost *p) : PS4USB(p) {}
+  uint32_t VIDPIDOK(uint32_t vid, uint32_t pid) override {
+    return vid == PS4_VID && (pid == PS4_PID || pid == PS4_PID_SLIM);
+  }
+};
+
 // la tastiera va registrata per prima: il driver del PS4 accetterebbe
 // qualsiasi dispositivo HID
 HIDBoot<HID_PROTOCOL_KEYBOARD> tastiera(&usb);
-PS4USB PS4(&usb);
+ControllerPS4 PS4(&usb);
 Lettore lettore;
 
 void leggiComandi() {
