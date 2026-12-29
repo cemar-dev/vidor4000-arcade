@@ -384,18 +384,34 @@ void leggiComandi() {
 
 #endif
 
+// solo con il monitor seriale: a che punto e' arrivato lo sketch
+void fase(const char *testo) {
+#if !COMANDI_USB
+  Serial.println(testo);
+  Serial.flush();
+#endif
+}
+
 void setup() {
   pinMode(PIN_ROM_OK, INPUT);
   pinMode(LED_BUILTIN, OUTPUT);
   pinMode(PIN_FLASH_CS, OUTPUT);
   digitalWrite(PIN_FLASH_CS, HIGH);
+  digitalWrite(LED_BUILTIN, HIGH);         // acceso durante la preparazione
 
 #if !COMANDI_USB
   Serial.begin(115200);
+  while (!Serial && millis() < 8000) ;     // il tempo di aprire il monitor
 #endif
+  fase("1 sketch partito");
   Serial1.begin(1000000);  // verso la FPGA (D14)
+  // la FPGA non risponde mai: senza resistenza il piedino di ricezione
+  // (D13) resta sospeso e raccoglie disturbi
+  PORT->Group[g_APinDescription[13].ulPort].OUTSET.reg = 1ul << g_APinDescription[13].ulPin;
+  PORT->Group[g_APinDescription[13].ulPort].PINCFG[g_APinDescription[13].ulPin].bit.PULLEN = 1;
   enableFpgaClock();
   avviato = avviaProgetto();
+  fase(avviato ? "2 FPGA avviata" : "2 la FPGA non risponde");
 
   // D8 (MOSI della shield) e' anche il piedino nCEO della FPGA: prima di
   // usarlo si controlla, solo leggendo, che la FPGA non lo tenga basso
@@ -410,12 +426,17 @@ void setup() {
     if (i) delay(300);
     inviate = inviaRom();
   }
-  if (avviato && !inviate) provaOk = inviaProva();
+  fase(statoRom.c_str());
+  if (avviato && !inviate) {
+    provaOk = inviaProva();
+    fase(provaOk ? "3 schermata di prova accettata" : "3 schermata di prova rifiutata");
+  }
 
 #if COMANDI_USB
   usb.Init();
   tastiera.SetReportParser(0, &lettore);
 #endif
+  fase("4 pronto");
 }
 
 void loop() {
