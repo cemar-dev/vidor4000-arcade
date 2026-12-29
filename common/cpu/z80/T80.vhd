@@ -613,11 +613,32 @@ begin
 				if Special_LD(2) = '1' then
 					case Special_LD(1 downto 0) is
 					when "00" =>
+						-- LD A,I e LD A,R cambiano anche S, Z, H e N
 						ACC <= I;
 						F(Flag_P) <= IntE_FF2;
+						F(Flag_S) <= I(7);
+						F(Flag_Y) <= I(5);
+						F(Flag_H) <= '0';
+						F(Flag_X) <= I(3);
+						F(Flag_N) <= '0';
+						if unsigned(I) = 0 then
+							F(Flag_Z) <= '1';
+						else
+							F(Flag_Z) <= '0';
+						end if;
 					when "01" =>
 						ACC <= std_logic_vector(R);
 						F(Flag_P) <= IntE_FF2;
+						F(Flag_S) <= R(7);
+						F(Flag_Y) <= R(5);
+						F(Flag_H) <= '0';
+						F(Flag_X) <= R(3);
+						F(Flag_N) <= '0';
+						if R = 0 then
+							F(Flag_Z) <= '1';
+						else
+							F(Flag_Z) <= '0';
+						end if;
 					when "10" =>
 						I <= ACC;
 					when others =>
