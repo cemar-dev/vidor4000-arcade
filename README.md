@@ -12,6 +12,7 @@ The original arcade boards are recreated in the FPGA: processors, video and soun
 |---|---|---|
 | `pacman` | Z80, three-voice wavetable sound | works on the board |
 | `arkanoid` | Z80, 68705 microcontroller, YM2149 sound | works on the board |
+| `1942` | two Z80, two AY-3-8910 sound chips | works on the board |
 
 | Feature | Status |
 |---|---|
@@ -65,11 +66,42 @@ The files must be renamed, because the SD library only accepts short names.
 | `ic23.bin` | `a75-08.ic23` | palette, green | 512 bytes |
 | `ic22.bin` | `a75-09.ic22` | palette, blue | 512 bytes |
 
-Without the ROMs both cores show a test screen.
+### 1942: `/arcade/1942`
+
+Revision B, the set that MAME calls `1942`.
+
+| File | Content | Size |
+|---|---|---|
+| `srb-03.m3` | program | 16384 bytes |
+| `srb-04.m4` | program | 16384 bytes |
+| `srb-05.m5` | program | 16384 bytes |
+| `srb-06.m6` | program | 8192 bytes |
+| `srb-07.m7` | program | 16384 bytes |
+| `sr-01.c11` | sound program | 16384 bytes |
+| `sr-02.f2` | characters | 8192 bytes |
+| `sr-08.a1` | background | 8192 bytes |
+| `sr-09.a2` | background | 8192 bytes |
+| `sr-10.a3` | background | 8192 bytes |
+| `sr-11.a4` | background | 8192 bytes |
+| `sr-12.a5` | background | 8192 bytes |
+| `sr-13.a6` | background | 8192 bytes |
+| `sr-14.l1` | sprites | 16384 bytes |
+| `sr-15.l2` | sprites | 16384 bytes |
+| `sr-16.n1` | sprites | 16384 bytes |
+| `sr-17.n2` | sprites | 16384 bytes |
+| `sb-5.e8` | palette, red | 256 bytes |
+| `sb-6.e9` | palette, green | 256 bytes |
+| `sb-7.e10` | palette, blue | 256 bytes |
+| `sb-0.f1` | character color table | 256 bytes |
+| `sb-4.d6` | background color table | 256 bytes |
+| `sb-8.k3` | sprite color table | 256 bytes |
+| `sb-1.k6` | interrupt timing | 256 bytes |
+
+Without the ROMs, `pacman` and `arkanoid` show a test screen, `1942` shows color bars.
 
 ## Building
 
-**With GitHub Actions:** in the *Actions* tab, run **Compila core** manually and enter the name of the core, `pacman` or `arkanoid`. The workflow downloads Quartus from a private repository and needs the `BUILD_TOOLS_TOKEN` secret: if you fork the project you have to adapt that step.
+**With GitHub Actions:** in the *Actions* tab, run **Compila core** manually and enter the name of the core, `pacman`, `arkanoid` or `1942`. The workflow downloads Quartus from a private repository and needs the `BUILD_TOOLS_TOKEN` secret: if you fork the project you have to adapt that step.
 
 **Locally:** with Quartus Prime Lite 18.1, open `cores/<core>/fpga/<core>.qpf`, compile, then run from the root of the repository:
 
@@ -94,25 +126,27 @@ Arkanoid starts with its own `HARDWARE CHECK` screen: wait about ten seconds for
 
 ### PlayStation 4 controller
 
-| Action | Pac-Man | Arkanoid |
-|---|---|---|
-| Move | d-pad, left stick | d-pad, left stick, touchpad |
-| Fire | | Cross, Square, R1, touchpad click |
-| Insert coin | Share | Share |
-| Start, 1 player | Options | Options |
-| Start, 2 players | Triangle | Triangle |
-| Pause | PS button | PS button |
+| Action | Pac-Man | Arkanoid | 1942 |
+|---|---|---|---|
+| Move | d-pad, left stick | d-pad, left stick, touchpad | d-pad, left stick |
+| Fire | | Cross, Square, R1, touchpad click | Cross, Square, R1 |
+| Loop | | | Circle, L1 |
+| Insert coin | Share | Share | Share |
+| Start, 1 player | Options | Options | Options |
+| Start, 2 players | Triangle | Triangle | Triangle |
+| Pause | PS button | PS button | PS button |
 
 ### USB keyboard
 
-| Action | Pac-Man | Arkanoid |
-|---|---|---|
-| Move | arrow keys | left and right arrow |
-| Fire | | Space, Ctrl |
-| Insert coin | 5 | 5 |
-| Start, 1 or 2 players | 1, 2 | 1, 2 |
-| Pause | P | P |
-| Reset the game | F12 | F12 |
+| Action | Pac-Man | Arkanoid | 1942 |
+|---|---|---|---|
+| Move | arrow keys | left and right arrow | arrow keys |
+| Fire | | Space, Ctrl | Space, Ctrl |
+| Loop | | | Alt |
+| Insert coin | 5 | 5 | 5 |
+| Start, 1 or 2 players | 1, 2 | 1, 2 | 1, 2 |
+| Pause | P | P | P |
+| Reset the game | F12 | F12 | F12 |
 
 Arkanoid was played with a rotary knob. Its speed can be changed with `PASSI_FRECCE` (d-pad and arrow keys), `PASSI_LEVETTA` (stick) and `PASSI_TOUCHPAD` (touchpad) at the top of `arkanoid.ino`.
 
@@ -128,7 +162,7 @@ With `#define COMANDI_USB 0` in the sketch, the game is controlled from the seri
 | `cores/<core>/rtl` | hardware of the game |
 | `cores/<core>/fpga` | Quartus project |
 | `cores/<core>/arduino` | Arduino sketch |
-| `cores/<core>/testrom` | original test screen, without any game data |
+| `cores/<core>/testrom` | original test screen, without any game data (`pacman`, `arkanoid`) |
 | `tools/` | scripts used to build the bitstream and the test screen |
 
 Comments in the source files are in Italian.
@@ -164,4 +198,4 @@ The Arduino libraries needed by the sketch are not included and have their own l
 
 ## Trademarks
 
-This is an independent project, not affiliated with or endorsed by Arduino, Bandai Namco, Taito, Sony or any other rights holder. Pac-Man, Arkanoid and all other names belong to their respective owners and are used only to identify the hardware being recreated. The GPL license does not cover the games, their names or their graphics.
+This is an independent project, not affiliated with or endorsed by Arduino, Bandai Namco, Taito, Capcom, Sony or any other rights holder. Pac-Man, Arkanoid, 1942 and all other names belong to their respective owners and are used only to identify the hardware being recreated. The GPL license does not cover the games, their names or their graphics.
